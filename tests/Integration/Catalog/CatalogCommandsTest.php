@@ -24,9 +24,9 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 /**
  * Proves that the Catalog handlers are registered on command.bus by their
- * marker interface alone. The repository ports point at the in-memory fakes
- * in the test environment (see services.yaml), so no database is needed;
- * the handlers' own behaviour is covered by their unit tests.
+ * marker interface alone, and that their writes reach PostgreSQL through
+ * the container's real ports (each test is rolled back by DAMA). The
+ * handlers' own behaviour is covered by their unit tests.
  */
 final class CatalogCommandsTest extends KernelTestCase
 {

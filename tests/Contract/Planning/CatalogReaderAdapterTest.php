@@ -4,20 +4,11 @@ declare(strict_types=1);
 
 namespace App\Tests\Contract\Planning;
 
-use App\Catalog\Application\Query\GetComponentBoms\GetComponentBoms;
-use App\Catalog\Application\Query\GetComponentBoms\GetComponentBomsHandler;
-use App\Catalog\Application\Query\GetDishCompositions\GetDishCompositions;
-use App\Catalog\Application\Query\GetDishCompositions\GetDishCompositionsHandler;
-use App\Catalog\Application\Query\GetProductsByIds\GetProductsByIds;
-use App\Catalog\Application\Query\GetProductsByIds\GetProductsByIdsHandler;
 use App\Catalog\Domain\Model\Component;
 use App\Catalog\Domain\Model\Dish;
 use App\Catalog\Domain\Model\IngredientLine;
 use App\Catalog\Domain\Model\IngredientRef;
 use App\Catalog\Domain\Model\Product;
-use App\Catalog\Infrastructure\Persistence\DoctrineComponentRepository;
-use App\Catalog\Infrastructure\Persistence\DoctrineDishRepository;
-use App\Catalog\Infrastructure\Persistence\DoctrineProductRepository;
 use App\Planning\Domain\Catalog\CatalogReader;
 use App\Planning\Infrastructure\Catalog\CatalogReaderAdapter;
 use App\Shared\Domain\Identity\ComponentId;
@@ -26,34 +17,27 @@ use App\Shared\Domain\Identity\ProductId;
 use App\Shared\Domain\Measurement\MeasurementCategory;
 use App\Shared\Domain\Measurement\Quantity;
 use App\Shared\Domain\Measurement\Unit;
-use App\Shared\Infrastructure\Bus\MessengerQueryBus;
 use App\Tests\Support\Persistence\DoctrineContract;
-use Symfony\Component\Messenger\Handler\HandlersLocator;
-use Symfony\Component\Messenger\MessageBus;
-use Symfony\Component\Messenger\Middleware\HandleMessageMiddleware;
 
 /**
  * The adapter over Catalog's real query handlers and Doctrine repositories,
- * on PostgreSQL. The catalog is arranged with the domain factories.
+ * on PostgreSQL, as the container wires it. The catalog is arranged with
+ * the domain factories.
  */
 final class CatalogReaderAdapterTest extends CatalogReaderContract
 {
     use DoctrineContract;
 
     /**
-     * The real bus classes, wired by hand to the three handlers over the
-     * Doctrine repositories.
+     * The container's reader: the adapter on the real query bus, with
+     * Catalog's handlers over the Doctrine repositories.
      */
     protected function reader(): CatalogReader
     {
-        $manager = $this->entityManager();
-        $bus = new MessageBus([new HandleMessageMiddleware(new HandlersLocator([
-            GetDishCompositions::class => [new GetDishCompositionsHandler(new DoctrineDishRepository($manager))],
-            GetComponentBoms::class => [new GetComponentBomsHandler(new DoctrineComponentRepository($manager))],
-            GetProductsByIds::class => [new GetProductsByIdsHandler(new DoctrineProductRepository($manager))],
-        ]))]);
+        $reader = self::getContainer()->get(CatalogReader::class);
+        self::assertInstanceOf(CatalogReaderAdapter::class, $reader);
 
-        return new CatalogReaderAdapter(new MessengerQueryBus($bus));
+        return $reader;
     }
 
     /**

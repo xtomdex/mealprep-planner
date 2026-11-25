@@ -30,7 +30,6 @@ use App\Planning\Application\View\MealPlanSummaryView;
 use App\Planning\Application\View\MealPlanView;
 use App\Planning\Application\View\ShoppingItemView;
 use App\Planning\Application\View\ShoppingListView;
-use App\Planning\Domain\Catalog\CatalogReader;
 use App\Planning\Domain\Model\MealPlanEntryId;
 use App\Planning\Domain\Model\MealPlanId;
 use App\Planning\Domain\Model\ShoppingListId;
@@ -43,7 +42,6 @@ use App\Shared\Domain\Identity\ProductId;
 use App\Shared\Domain\Measurement\MeasurementCategory;
 use App\Shared\Domain\Measurement\Quantity;
 use App\Shared\Domain\Measurement\Unit;
-use App\Tests\Support\Planning\InMemoryCatalogReader;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Clock\Test\ClockSensitiveTrait;
@@ -54,11 +52,11 @@ use Symfony\Component\Clock\Test\ClockSensitiveTrait;
  * regeneration, finalization. Asking all seven queries here also proves
  * that every query handler is registered on query.bus.
  *
- * One seam is bridged by hand: Planning reads the catalog through
- * CatalogReader, and the adapter over Catalog's application layer arrives
- * with the database (D-07). Until then the reader fake is seeded with the
- * same catalog the commands created, so the Planning half runs on the data
- * the Catalog half reports, not on a different one.
+ * Nothing is bridged by hand: the catalog is created through the command
+ * bus, stored in PostgreSQL by the Doctrine repositories, and Planning
+ * reads it back through CatalogReaderAdapter and Catalog's batch queries.
+ * Products → component → dish → plan → entries → shopping list → finalize
+ * all run on the code production runs; DAMA rolls the test back.
  */
 final class PlanToShoppingListTest extends KernelTestCase
 {
@@ -94,7 +92,6 @@ final class PlanToShoppingListTest extends KernelTestCase
     public function testACatalogBecomesAPlanAndAShoppingListThatFollowsThePlan(): void
     {
         $this->createCatalog();
-        $this->mirrorCatalogForPlanning();
 
         $plan = new MealPlanId(self::PLAN);
         $this->commands->dispatch(new CreateMealPlan($plan, new \DateTimeImmutable('2026-11-30')));
@@ -158,22 +155,6 @@ final class PlanToShoppingListTest extends KernelTestCase
             new IngredientLineView('product', self::RICE, 'Rice', new QuantityView('150', 'g')),
             new IngredientLineView('component', self::SAUCE, 'Tomato sauce', new QuantityView('1', 'portion')),
         ]), $this->queries->ask(new GetDish(new DishId(self::BOWL))));
-    }
-
-    /**
-     * The same catalog, in the shape CatalogReader answers with (see the
-     * class docblock); replaced by the real adapter in D-07.
-     */
-    private function mirrorCatalogForPlanning(): void
-    {
-        $reader = $this->service(CatalogReader::class);
-        self::assertInstanceOf(InMemoryCatalogReader::class, $reader);
-        $reader
-            ->withProduct(self::TOMATO, 'Tomato')
-            ->withProduct(self::RICE, 'Rice')
-            ->withProduct(self::OIL, 'Olive oil', MeasurementCategory::Volume)
-            ->withComponent(self::SAUCE, 'Tomato sauce', 4, [self::TOMATO => Quantity::of('450', Unit::Gram), self::OIL => Quantity::of('20', Unit::Millilitre)])
-            ->withDish(self::BOWL, [self::RICE => Quantity::of('150', Unit::Gram)], [self::SAUCE => '1']);
     }
 
     private function shoppingList(): ShoppingListView
