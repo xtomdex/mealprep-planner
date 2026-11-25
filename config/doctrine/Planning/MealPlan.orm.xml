@@ -18,6 +18,17 @@
         <field name="finalizedAt" column="finalized_at" type="datetimetz_micro_immutable" nullable="true"/>
         <field name="createdAt" column="created_at" type="datetimetz_micro_immutable"/>
         <field name="updatedAt" column="updated_at" type="datetimetz_micro_immutable"/>
+        <!--
+            Optimistic lock (PLN-08): every UPDATE of the plan says "WHERE version = what I
+            read" and bumps it; a write based on a stale read updates no row and fails.
+            Every change to the entries also moves updatedAt or the status, so it updates
+            this row too.
+        -->
+        <field name="version" type="integer" version="true">
+            <options>
+                <option name="default">1</option>
+            </options>
+        </field>
 
         <!--
             Insertion order is not stored; the id stands in for it, because
