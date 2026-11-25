@@ -28,6 +28,10 @@ use Doctrine\Common\Collections\Collection;
  * updatedAt tracks the entries only; finalize() sets finalizedAt and leaves
  * updatedAt alone. That keeps staleness of a shopping list one comparison
  * (plan.updatedAt > list.generatedAt), with no case for finalized plans.
+ *
+ * PLN-08: a plan is changed by one request at a time. Enforced by its
+ * version ($version), not by a check in this class: two requests that both
+ * read the plan and both write would otherwise lose one change silently.
  */
 final class MealPlan
 {
@@ -45,6 +49,14 @@ final class MealPlan
     private ?\DateTimeImmutable $finalizedAt = null;
 
     private readonly \DateTimeImmutable $periodEnd;
+
+    /**
+     * Never read or written by the domain. It lives in the aggregate because
+     * the aggregate is the consistency boundary under concurrency, entries
+     * included; the persistence layer compares and bumps it on every write,
+     * and Doctrine needs a property to do that.
+     */
+    private int $version = 1;
 
     private function __construct(
         private readonly MealPlanId $id,

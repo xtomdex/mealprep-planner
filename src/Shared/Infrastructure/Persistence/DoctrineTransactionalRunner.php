@@ -7,8 +7,10 @@ namespace App\Shared\Infrastructure\Persistence;
 use App\Shared\Application\TransactionalRunner;
 use App\Shared\Domain\Event\AggregateRoot;
 use App\Shared\Domain\Event\DomainEvent;
+use App\Shared\Domain\Exception\ConflictException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\OptimisticLockException;
 use Doctrine\Persistence\ManagerRegistry;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -48,9 +50,11 @@ use Symfony\Component\Messenger\MessageBusInterface;
  * still dispatched. The write is already durable at that point; rethrowing
  * would answer the client with a 500 for an action that succeeded.
  *
- * A unique violation that a client can cause (a taken name) leaves as the
- * domain's ConflictException, by constraint name (UniqueConstraintConflicts);
- * every other database error is rethrown unchanged.
+ * A unique violation that a client can cause (a taken name, a race) leaves
+ * as the domain's ConflictException, by constraint name
+ * (UniqueConstraintConflicts). So does a write based on a stale read of a
+ * versioned aggregate (an optimistic lock failure), by the aggregate's
+ * class. Every other database error is rethrown unchanged.
  *
  * Messenger is used directly rather than behind an application port: only
  * this class publishes events, so a port would have one caller and one
@@ -96,6 +100,9 @@ final readonly class DoctrineTransactionalRunner implements TransactionalRunner
             if ($e instanceof UniqueConstraintViolationException) {
                 throw $this->conflicts->conflictFor($e) ?? $e;
             }
+            if ($e instanceof OptimisticLockException) {
+                throw self::staleWrite($e) ?? $e;
+            }
 
             throw $e;
         }
@@ -107,6 +114,21 @@ final readonly class DoctrineTransactionalRunner implements TransactionalRunner
         }
 
         return $result;
+    }
+
+    /**
+     * The class names are strings, not imports: the shared kernel must not
+     * depend on a module, and the map only needs the name to compare.
+     */
+    private static function staleWrite(OptimisticLockException $e): ?ConflictException
+    {
+        $entity = $e->getEntity();
+        $class = \is_object($entity) ? $entity::class : $entity;
+
+        return match ($class) {
+            'App\Planning\Domain\Model\MealPlan' => new ConflictException('PLN-08', 'The plan was changed concurrently; reload and retry.'),
+            default => null,
+        };
     }
 
     private function publish(DomainEvent $event): void
