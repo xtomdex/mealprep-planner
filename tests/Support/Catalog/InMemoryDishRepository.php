@@ -18,6 +18,8 @@ final class InMemoryDishRepository implements DishRepository
     /** @var array<string, Dish> keyed by id value */
     private array $dishes = [];
 
+    private int $findByIdsCalls = 0;
+
     public function get(DishId $id): Dish
     {
         return $this->dishes[$id->value] ?? throw new NotFoundException('Dish', $id->value);
@@ -25,6 +27,7 @@ final class InMemoryDishRepository implements DishRepository
 
     public function findByIds(array $ids): array
     {
+        ++$this->findByIdsCalls;
         $found = [];
         foreach ($ids as $id) {
             if (isset($this->dishes[$id->value])) {
@@ -33,6 +36,14 @@ final class InMemoryDishRepository implements DishRepository
         }
 
         return array_values($found);
+    }
+
+    /**
+     * See InMemoryProductRepository::findByIdsCalls().
+     */
+    public function findByIdsCalls(): int
+    {
+        return $this->findByIdsCalls;
     }
 
     public function all(): array
