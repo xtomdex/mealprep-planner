@@ -23,7 +23,8 @@
         <embedded name="quantity" class="App\Shared\Domain\Measurement\Quantity" column-prefix="quantity_"/>
 
         <many-to-one field="dish" target-entity="App\Catalog\Domain\Model\Dish" inversed-by="ingredients">
-            <join-column name="dish_id" referenced-column-name="id" nullable="false" on-delete="CASCADE"/>
+            <!-- No nullable attribute: a join column in the identifier is always NOT NULL. -->
+            <join-column name="dish_id" referenced-column-name="id" on-delete="CASCADE"/>
         </many-to-one>
     </entity>
 </doctrine-mapping>
