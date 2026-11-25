@@ -12,9 +12,12 @@ use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
  * by the constraint's name; every unique constraint in the schema has an
  * explicit, stable one for this purpose.
  *
- * Only the constraints listed here are a client's doing (two products with
- * one name). Any other violation means the code broke an invariant it was
- * supposed to keep, and stays a server error.
+ * Only the constraints listed here are a client's doing: a taken name, or
+ * two requests racing to create the same thing (both saw "no list yet",
+ * both saw "no entry for this day and dish yet"). A race is a 409 because
+ * the client's retry will see the winner's row and succeed. Any other
+ * violation means the code broke an invariant it was supposed to keep, and
+ * stays a server error.
  */
 final readonly class UniqueConstraintConflicts
 {
@@ -25,6 +28,8 @@ final readonly class UniqueConstraintConflicts
         'uq_catalog_products_name' => ['PRD-02', 'A product with this name already exists.'],
         'uq_catalog_components_name' => ['CMP-05', 'A component with this name already exists.'],
         'uq_catalog_dishes_name' => ['DSH-04', 'A dish with this name already exists.'],
+        'uq_planning_shopping_lists_meal_plan_id' => ['SHL-01', 'The shopping list of this plan was changed concurrently; retry.'],
+        'uq_planning_meal_plan_entries_meal_plan_id_day_dish_id' => ['PLN-06', 'The plan was changed concurrently; retry.'],
     ];
 
     /**
