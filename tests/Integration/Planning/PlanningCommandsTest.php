@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 namespace App\Tests\Integration\Planning;
 
+use App\Catalog\Application\Command\CreateComponent\CreateComponent;
+use App\Catalog\Application\Command\CreateDish\CreateDish;
+use App\Catalog\Application\Command\CreateProduct\CreateProduct;
+use App\Catalog\Domain\Model\IngredientLine;
+use App\Catalog\Domain\Model\IngredientRef;
 use App\Planning\Application\Command\AddMealPlanEntry\AddMealPlanEntry;
 use App\Planning\Application\Command\CreateMealPlan\CreateMealPlan;
 use App\Planning\Application\Command\FinalizeMealPlan\FinalizeMealPlan;
 use App\Planning\Application\Command\GenerateShoppingList\GenerateShoppingList;
 use App\Planning\Application\Command\RemoveMealPlanEntry\RemoveMealPlanEntry;
-use App\Planning\Domain\Catalog\CatalogReader;
 use App\Planning\Domain\Model\MealPlanEntryId;
 use App\Planning\Domain\Model\MealPlanId;
 use App\Planning\Domain\Model\MealPlanStatus;
@@ -18,19 +22,20 @@ use App\Planning\Domain\Repository\MealPlanRepository;
 use App\Planning\Domain\Repository\ShoppingListRepository;
 use App\Shared\Application\Bus\CommandBus;
 use App\Shared\Domain\Exception\ValidationException;
+use App\Shared\Domain\Identity\ComponentId;
 use App\Shared\Domain\Identity\DishId;
+use App\Shared\Domain\Identity\ProductId;
+use App\Shared\Domain\Measurement\MeasurementCategory;
 use App\Shared\Domain\Measurement\Quantity;
 use App\Shared\Domain\Measurement\Unit;
-use App\Tests\Support\Planning\InMemoryCatalogReader;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 
 /**
  * Proves that the five Planning handlers are registered on command.bus and
- * that their dependencies resolve, the decomposer included. As in the
- * Catalog test, the ports point at the in-memory fakes in this environment
- * (see services.yaml); the catalog is seeded through the reader fake, since
- * Planning reads the catalog only through that port.
+ * that their dependencies resolve, the decomposer and the catalog adapter
+ * included. The catalog is created through the same bus, so Planning reads
+ * it from PostgreSQL through CatalogReaderAdapter, as in production.
  */
 final class PlanningCommandsTest extends KernelTestCase
 {
@@ -51,14 +56,19 @@ final class PlanningCommandsTest extends KernelTestCase
     {
         self::mockTime('2026-11-13 09:00:00 UTC');
 
-        $catalog = $this->service(CatalogReader::class);
-        self::assertInstanceOf(InMemoryCatalogReader::class, $catalog);
-        $catalog
-            ->withProduct(self::RICE, 'Rice')
-            ->withProduct(self::TOMATO, 'Tomato')
-            ->withComponent(self::SAUCE, 'Tomato sauce', 4, [self::TOMATO => Quantity::of('450', Unit::Gram)])
-            ->withDish(self::BOWL, [self::RICE => Quantity::of('150', Unit::Gram)], [self::SAUCE => '1'])
-            ->withDish(self::SOUP, [self::TOMATO => Quantity::of('300', Unit::Gram)]);
+        $bus = $this->service(CommandBus::class);
+        $bus->dispatch(new CreateProduct(new ProductId(self::RICE), 'Rice', MeasurementCategory::Weight));
+        $bus->dispatch(new CreateProduct(new ProductId(self::TOMATO), 'Tomato', MeasurementCategory::Weight));
+        $bus->dispatch(new CreateComponent(new ComponentId(self::SAUCE), 'Tomato sauce', 4, [
+            new IngredientLine(IngredientRef::product(new ProductId(self::TOMATO)), Quantity::of('450', Unit::Gram)),
+        ]));
+        $bus->dispatch(new CreateDish(new DishId(self::BOWL), 'Rice bowl', [
+            new IngredientLine(IngredientRef::product(new ProductId(self::RICE)), Quantity::of('150', Unit::Gram)),
+            new IngredientLine(IngredientRef::component(new ComponentId(self::SAUCE)), Quantity::of('1', Unit::Portion)),
+        ]));
+        $bus->dispatch(new CreateDish(new DishId(self::SOUP), 'Tomato soup', [
+            new IngredientLine(IngredientRef::product(new ProductId(self::TOMATO)), Quantity::of('300', Unit::Gram)),
+        ]));
     }
 
     public function testAPlanGoesFromDraftToAShoppingListThroughTheCommandBus(): void
