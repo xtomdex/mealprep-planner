@@ -23,6 +23,18 @@ final class InMemoryDishRepository implements DishRepository
         return $this->dishes[$id->value] ?? throw new NotFoundException('Dish', $id->value);
     }
 
+    public function findByIds(array $ids): array
+    {
+        $found = [];
+        foreach ($ids as $id) {
+            if (isset($this->dishes[$id->value])) {
+                $found[$id->value] = $this->dishes[$id->value];
+            }
+        }
+
+        return array_values($found);
+    }
+
     public function all(): array
     {
         return array_values($this->dishes);
