@@ -8,13 +8,14 @@ use App\Catalog\Domain\Model\Product;
 use App\Catalog\Domain\Repository\ProductRepository;
 use App\Shared\Application\Bus\CommandHandler;
 use App\Shared\Application\TransactionalRunner;
+use App\Shared\Domain\Exception\ConflictException;
 use App\Shared\Domain\Exception\ValidationException;
 use Psr\Clock\ClockInterface;
 
 /**
  * PRD-02 (unique name) is not checked here: a check before the insert would
  * race with a concurrent request, so it is the database's UNIQUE constraint,
- * turned into a 409 when the Doctrine repository arrives (D-07).
+ * which the runner turns into a ConflictException (a 409).
  */
 final readonly class CreateProductHandler implements CommandHandler
 {
@@ -27,6 +28,7 @@ final readonly class CreateProductHandler implements CommandHandler
 
     /**
      * @throws ValidationException PRD-01
+     * @throws ConflictException   PRD-02, raised by the database through the runner
      */
     public function __invoke(CreateProduct $command): void
     {
