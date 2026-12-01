@@ -28,6 +28,17 @@ use Doctrine\ORM\Events;
  * second flush in the handler. The statement runs inside the runner's
  * transaction, so a failed flush rolls the delete back with it.
  *
+ * The list's own row is locked first (SELECT … FOR UPDATE), because the
+ * version check (SHL-04) is the last statement of the flush and two
+ * overlapping regenerations would never reach it: under READ COMMITTED the
+ * second request's DELETE does not see the items the first one has
+ * inserted but not yet committed, so its INSERT hits their primary key, a
+ * server error instead of a conflict. With the lock the second request
+ * waits for the first commit, deletes the items it can now see, and then
+ * fails on the version. Plain SQL rather than EntityManager::lock(): that
+ * call demands an open DBAL transaction, which a bare flush() does not
+ * have; without one this statement locks nothing and harms nothing.
+ *
  * UnitOfWork::cancelOrphanRemoval() is marked @ignore in the ORM (public,
  * but not promised as API). ShoppingListItemsReplacementTest is the guard:
  * an ORM upgrade that changes it fails there first.
@@ -50,6 +61,11 @@ final class ShoppingListItemsReplacement
             if ([] === $stale) {
                 continue;
             }
+
+            $manager->getConnection()->fetchOne(
+                \sprintf('SELECT 1 FROM %s WHERE id = ? FOR UPDATE', $manager->getClassMetadata(ShoppingList::class)->getTableName()),
+                [$list->id()->value],
+            );
 
             foreach ($stale as $item) {
                 $unitOfWork->cancelOrphanRemoval($item);
