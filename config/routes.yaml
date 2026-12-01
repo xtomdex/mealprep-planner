@@ -9,3 +9,9 @@
 
 controllers:
     resource: routing.controllers
+
+# A route that throws, for the tests of the 500 answer. Never in dev or prod.
+when@test:
+    test_only:
+        resource: ../tests/Support/Http/Controller/
+        type: attribute
