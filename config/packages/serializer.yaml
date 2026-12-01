@@ -1,0 +1,12 @@
+framework:
+    serializer:
+        default_context:
+            # Every moment in a response has one spelling: RFC 3339, in UTC,
+            # to the second ("2026-11-24T12:00:00+00:00"). UTC because the API
+            # has no user time zone to answer in, and one offset keeps moments
+            # comparable as strings. No fraction because the moments an
+            # API client sees (generatedAt, finalizedAt) are for display:
+            # anything that depends on their exact order, such as a stale
+            # shopping list, is decided by the server and sent as a value.
+            datetime_format: 'Y-m-d\TH:i:sP'
+            datetime_timezone: UTC
