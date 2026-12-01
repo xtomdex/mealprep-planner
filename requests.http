@@ -1,0 +1,123 @@
+### mealprep-planner: the happy path, in order.
+# PhpStorm HTTP client format. Start the app (README, "Run it"), then run the
+# requests top to bottom: each one saves the ids it creates for the next.
+# Run it once against an empty database: product names are unique, and the
+# plan must not start in the past, so edit periodStart if needed.
+
+@baseUrl = http://127.0.0.1:8000
+
+### Products
+POST {{baseUrl}}/api/products
+Content-Type: application/json
+
+{"name": "Tomato", "measurementCategory": "weight"}
+
+> {% client.global.set("tomato", response.body.id); %}
+
+###
+POST {{baseUrl}}/api/products
+Content-Type: application/json
+
+{"name": "Rice", "measurementCategory": "weight"}
+
+> {% client.global.set("rice", response.body.id); %}
+
+###
+POST {{baseUrl}}/api/products
+Content-Type: application/json
+
+{"name": "Olive oil", "measurementCategory": "volume"}
+
+> {% client.global.set("oil", response.body.id); %}
+
+###
+GET {{baseUrl}}/api/products
+
+### A component: a batch of sauce for 4 portions. Amounts are decimal strings.
+POST {{baseUrl}}/api/components
+Content-Type: application/json
+
+{
+  "name": "Tomato sauce",
+  "yieldPortions": 4,
+  "lines": [
+    {"kind": "product", "refId": "{{tomato}}", "quantity": {"amount": "450", "unit": "g"}},
+    {"kind": "product", "refId": "{{oil}}", "quantity": {"amount": "20", "unit": "ml"}}
+  ]
+}
+
+> {% client.global.set("sauce", response.body.id); %}
+
+###
+GET {{baseUrl}}/api/components
+
+### A dish: one portion of rice and one portion of the sauce
+POST {{baseUrl}}/api/dishes
+Content-Type: application/json
+
+{
+  "name": "Rice bowl",
+  "lines": [
+    {"kind": "product", "refId": "{{rice}}", "quantity": {"amount": "150", "unit": "g"}},
+    {"kind": "component", "refId": "{{sauce}}", "quantity": {"amount": "1", "unit": "portion"}}
+  ]
+}
+
+> {% client.global.set("bowl", response.body.id); %}
+
+###
+GET {{baseUrl}}/api/dishes
+
+###
+GET {{baseUrl}}/api/dishes/{{bowl}}
+
+### A plan for seven days
+POST {{baseUrl}}/api/plans
+Content-Type: application/json
+
+{"periodStart": "2026-12-07"}
+
+> {% client.global.set("plan", response.body.id); %}
+
+### Two bowls on Monday: 201, a new entry
+POST {{baseUrl}}/api/plans/{{plan}}/entries
+Content-Type: application/json
+
+{"day": "2026-12-07", "dishId": "{{bowl}}", "portions": 2}
+
+> {% client.global.set("monday", response.body.id); %}
+
+### One bowl on Tuesday
+POST {{baseUrl}}/api/plans/{{plan}}/entries
+Content-Type: application/json
+
+{"day": "2026-12-08", "dishId": "{{bowl}}", "portions": 1}
+
+> {% client.global.set("tuesday", response.body.id); %}
+
+### Monday again: 200, merged into the Monday entry (3 portions)
+POST {{baseUrl}}/api/plans/{{plan}}/entries
+Content-Type: application/json
+
+{"day": "2026-12-07", "dishId": "{{bowl}}", "portions": 1}
+
+### Tuesday removed: 204, and 204 again if repeated
+DELETE {{baseUrl}}/api/plans/{{plan}}/entries/{{tuesday}}
+
+###
+GET {{baseUrl}}/api/plans
+
+###
+GET {{baseUrl}}/api/plans/{{plan}}
+
+### The shopping list: 201 the first time, 200 when regenerated
+POST {{baseUrl}}/api/plans/{{plan}}/shopping-list
+
+###
+GET {{baseUrl}}/api/plans/{{plan}}/shopping-list
+
+### Finalize: 200, no entries can change afterwards
+POST {{baseUrl}}/api/plans/{{plan}}/finalize
+
+###
+GET {{baseUrl}}/api/plans/{{plan}}/shopping-list
