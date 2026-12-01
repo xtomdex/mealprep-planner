@@ -27,6 +27,8 @@ make db-init   # dev and test databases + migrations
 make check     # code style, static analysis, architecture rules, tests
 ```
 
+`requests.http` walks the API's happy path (products → dish → plan → shopping list) in the PhpStorm HTTP client, against `php -S 127.0.0.1:8000 -t public`.
+
 `make help` lists all targets.
 
 ## How this was built
