@@ -67,7 +67,7 @@ final class EntriesTest extends ApiTestCase
     #[DataProvider('malformedEntries')]
     public function testAMalformedEntryIsA400AndLeavesThePlanAlone(string $body): void
     {
-        self::assertSame(400, $this->send('POST', $this->entries(), \sprintf($body, $this->dish))->getStatusCode());
+        self::problem($this->send('POST', $this->entries(), \sprintf($body, $this->dish)), 400, '/problems/invalid-request');
         self::assertSame([], $this->planEntries());
     }
 
@@ -99,7 +99,7 @@ final class EntriesTest extends ApiTestCase
     {
         $response = $this->send('POST', $this->entries(), \sprintf('{"day": "2026-11-30", "dishId": "%s", "portions": 1.5}', $this->dish));
 
-        self::assertSame(400, $response->getStatusCode());
+        self::problem($response, 400, '/problems/invalid-request');
         self::assertSame([], $this->planEntries());
     }
 
@@ -121,7 +121,7 @@ final class EntriesTest extends ApiTestCase
     #[DataProvider('malformedPaths')]
     public function testAMalformedIdInThePathIsA404(string $method, string $path): void
     {
-        self::assertSame(404, $this->send($method, \sprintf($path, $this->plan))->getStatusCode());
+        self::problem($this->send($method, \sprintf($path, $this->plan)), 404, '/problems/not-found');
     }
 
     /**

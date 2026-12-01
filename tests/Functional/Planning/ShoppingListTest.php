@@ -92,8 +92,8 @@ final class ShoppingListTest extends ApiTestCase
 
     public function testAMalformedPlanIdIsA404ForBothMethods(): void
     {
-        self::assertSame(404, $this->get('/api/plans/next-week/shopping-list')->getStatusCode());
-        self::assertSame(404, $this->post('/api/plans/next-week/shopping-list')->getStatusCode());
+        self::problem($this->get('/api/plans/next-week/shopping-list'), 404, '/problems/not-found');
+        self::problem($this->post('/api/plans/next-week/shopping-list'), 404, '/problems/not-found');
     }
 
     private function list(): string

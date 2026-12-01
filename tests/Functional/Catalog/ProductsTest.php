@@ -49,7 +49,7 @@ final class ProductsTest extends ApiTestCase
     #[DataProvider('malformedBodies')]
     public function testAMalformedRequestIsA400AndStoresNothing(string $body): void
     {
-        self::assertSame(400, $this->send('POST', '/api/products', $body)->getStatusCode());
+        self::problem($this->send('POST', '/api/products', $body), 400, '/problems/invalid-request');
         self::assertSame('[]', $this->get('/api/products')->getContent());
     }
 

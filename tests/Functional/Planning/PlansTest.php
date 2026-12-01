@@ -78,7 +78,7 @@ final class PlansTest extends ApiTestCase
     #[DataProvider('malformedBodies')]
     public function testAMalformedPlanIsA400AndStoresNothing(string $body): void
     {
-        self::assertSame(400, $this->send('POST', '/api/plans', $body)->getStatusCode());
+        self::problem($this->send('POST', '/api/plans', $body), 400, '/problems/invalid-request');
         self::assertSame('[]', $this->get('/api/plans')->getContent());
     }
 
@@ -97,6 +97,6 @@ final class PlansTest extends ApiTestCase
 
     public function testAMalformedPlanIdIsA404(): void
     {
-        self::assertSame(404, $this->get('/api/plans/next-week')->getStatusCode());
+        self::problem($this->get('/api/plans/next-week'), 404, '/problems/not-found');
     }
 }

@@ -53,6 +53,18 @@ final class ProblemDetailsMapperTest extends TestCase
         ], self::map(new BadRequestHttpException('ignored', $previous))->toArray());
     }
 
+    public function testATypeErrorDoesNotNameAPhpClass(): void
+    {
+        $previous = new ValidationFailedException(null, new ConstraintViolationList([
+            self::violation('lines[0].quantity', 'This value should be of type App\\Catalog\\Infrastructure\\Http\\Request\\QuantityRequest.'),
+        ]));
+
+        self::assertSame(
+            [['pointer' => '/lines/0/quantity', 'message' => 'This value was of an unexpected type.']],
+            self::map(new BadRequestHttpException('', $previous))->extensions['errors'],
+        );
+    }
+
     #[DataProvider('propertyPaths')]
     public function testAPropertyPathBecomesAJsonPointer(string $path, string $pointer): void
     {
