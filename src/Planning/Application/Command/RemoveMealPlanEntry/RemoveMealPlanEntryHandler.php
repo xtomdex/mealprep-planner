@@ -26,7 +26,7 @@ final readonly class RemoveMealPlanEntryHandler implements CommandHandler
      * finalized, so there is no lookup here that could disagree with it.
      *
      * @throws NotFoundException when the plan does not exist
-     * @throws ConflictException PLN-04
+     * @throws ConflictException PLN-04; PLN-08 when a concurrent request changed the plan first, raised through the runner
      */
     public function __invoke(RemoveMealPlanEntry $command): void
     {

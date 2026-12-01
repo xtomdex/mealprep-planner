@@ -33,7 +33,7 @@ final readonly class AddMealPlanEntryHandler implements CommandHandler
      *
      * @throws NotFoundException   when the plan does not exist
      * @throws ValidationException PLN-02, PLN-03, PLN-07
-     * @throws ConflictException   PLN-04
+     * @throws ConflictException   PLN-04; PLN-06 and PLN-08 when a concurrent request changed the plan first, raised through the runner
      */
     public function __invoke(AddMealPlanEntry $command): void
     {
