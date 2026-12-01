@@ -1,8 +1,11 @@
-### mealprep-planner: the happy path, in order.
+### mealprep-planner: the happy path, in order, then one request per error.
 # PhpStorm HTTP client format. Start the app (README, "Run it"), then run the
-# requests top to bottom: each one saves the ids it creates for the next.
-# Run it once against an empty database: product names are unique, and the
-# plan must not start in the past, so edit periodStart if needed.
+# requests top to bottom: each create saves the id it gets for the next.
+# Every error is application/problem+json (RFC 9457).
+# Running the file again on the same database is safe: products, components
+# and dishes have unique names, so their creates answer 409 (PRD-02, CMP-05,
+# DSH-04) and keep the ids saved by the first run; a new plan is created.
+# The plan must not start in the past (422 PLN-01): edit periodStart if needed.
 
 @baseUrl = http://127.0.0.1:8000
 
@@ -12,7 +15,7 @@ Content-Type: application/json
 
 {"name": "Tomato", "measurementCategory": "weight"}
 
-> {% client.global.set("tomato", response.body.id); %}
+> {% if (response.status === 201) client.global.set("tomato", response.body.id); %}
 
 ###
 POST {{baseUrl}}/api/products
@@ -20,7 +23,7 @@ Content-Type: application/json
 
 {"name": "Rice", "measurementCategory": "weight"}
 
-> {% client.global.set("rice", response.body.id); %}
+> {% if (response.status === 201) client.global.set("rice", response.body.id); %}
 
 ###
 POST {{baseUrl}}/api/products
@@ -28,7 +31,7 @@ Content-Type: application/json
 
 {"name": "Olive oil", "measurementCategory": "volume"}
 
-> {% client.global.set("oil", response.body.id); %}
+> {% if (response.status === 201) client.global.set("oil", response.body.id); %}
 
 ###
 GET {{baseUrl}}/api/products
@@ -46,7 +49,7 @@ Content-Type: application/json
   ]
 }
 
-> {% client.global.set("sauce", response.body.id); %}
+> {% if (response.status === 201) client.global.set("sauce", response.body.id); %}
 
 ###
 GET {{baseUrl}}/api/components
@@ -63,7 +66,7 @@ Content-Type: application/json
   ]
 }
 
-> {% client.global.set("bowl", response.body.id); %}
+> {% if (response.status === 201) client.global.set("bowl", response.body.id); %}
 
 ###
 GET {{baseUrl}}/api/dishes
@@ -77,7 +80,7 @@ Content-Type: application/json
 
 {"periodStart": "2026-12-07"}
 
-> {% client.global.set("plan", response.body.id); %}
+> {% if (response.status === 201) client.global.set("plan", response.body.id); %}
 
 ### Two bowls on Monday: 201, a new entry
 POST {{baseUrl}}/api/plans/{{plan}}/entries
@@ -85,7 +88,7 @@ Content-Type: application/json
 
 {"day": "2026-12-07", "dishId": "{{bowl}}", "portions": 2}
 
-> {% client.global.set("monday", response.body.id); %}
+> {% if (response.status === 201) client.global.set("monday", response.body.id); %}
 
 ### One bowl on Tuesday
 POST {{baseUrl}}/api/plans/{{plan}}/entries
@@ -93,7 +96,7 @@ Content-Type: application/json
 
 {"day": "2026-12-08", "dishId": "{{bowl}}", "portions": 1}
 
-> {% client.global.set("tuesday", response.body.id); %}
+> {% if (response.status === 201) client.global.set("tuesday", response.body.id); %}
 
 ### Monday again: 200, merged into the Monday entry (3 portions)
 POST {{baseUrl}}/api/plans/{{plan}}/entries
@@ -121,3 +124,44 @@ POST {{baseUrl}}/api/plans/{{plan}}/finalize
 
 ###
 GET {{baseUrl}}/api/plans/{{plan}}/shopping-list
+
+### Health: 200 {"status": "ok", "checks": {"database": "ok"}}, 503 when the database does not answer
+GET {{baseUrl}}/health
+
+### Errors: one request per class. Each answer is a problem: type, title, status, detail.
+
+### 400: the amount is a JSON number, not a decimal string; errors[0].pointer is /lines/0/quantity/amount
+POST {{baseUrl}}/api/dishes
+Content-Type: application/json
+
+{
+  "name": "Rice bowl, by number",
+  "lines": [{"kind": "product", "refId": "{{rice}}", "quantity": {"amount": 150, "unit": "g"}}]
+}
+
+### 404: an unknown plan; resource "MealPlan" and the id
+GET {{baseUrl}}/api/plans/0193a5e0-7b1c-7a3e-9f00-000000000000
+
+### 405: /api/products takes GET and POST; the Allow header says so
+PUT {{baseUrl}}/api/products
+Content-Type: application/json
+
+{"name": "Tomato", "measurementCategory": "weight"}
+
+### 409: the name is taken; code PRD-02
+POST {{baseUrl}}/api/products
+Content-Type: application/json
+
+{"name": "Tomato", "measurementCategory": "weight"}
+
+### 422: an empty name breaks a rule of the domain; code PRD-01, field "name"
+POST {{baseUrl}}/api/products
+Content-Type: application/json
+
+{"name": "  ", "measurementCategory": "weight"}
+
+### 422: a plan cannot start in the past; code PLN-01, field "periodStart"
+POST {{baseUrl}}/api/plans
+Content-Type: application/json
+
+{"periodStart": "2020-01-06"}
