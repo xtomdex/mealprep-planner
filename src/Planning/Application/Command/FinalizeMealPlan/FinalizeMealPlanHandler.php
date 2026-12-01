@@ -27,7 +27,7 @@ final readonly class FinalizeMealPlanHandler implements CommandHandler
      * arrives, not in this handler.
      *
      * @throws NotFoundException when the plan does not exist
-     * @throws ConflictException PLN-04, PLN-05
+     * @throws ConflictException PLN-04, PLN-05; PLN-08 when a concurrent request changed the plan first, raised through the runner
      */
     public function __invoke(FinalizeMealPlan $command): void
     {

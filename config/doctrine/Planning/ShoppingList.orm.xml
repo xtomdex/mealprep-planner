@@ -18,6 +18,16 @@
 
         <field name="mealPlanId" column="meal_plan_id" type="meal_plan_id"/>
         <field name="generatedAt" column="generated_at" type="datetimetz_micro_immutable"/>
+        <!--
+            Optimistic lock (SHL-04), as on the meal plan: every UPDATE of the list says
+            "WHERE version = what I read" and bumps it. replaceItems() moves generatedAt,
+            so a regeneration always updates this row, whatever happened to the items.
+        -->
+        <field name="version" type="integer" version="true">
+            <options>
+                <option name="default">1</option>
+            </options>
+        </field>
 
         <one-to-many field="items" target-entity="App\Planning\Domain\Model\ShoppingItem"
                      mapped-by="shoppingList" orphan-removal="true">

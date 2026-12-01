@@ -127,6 +127,7 @@ final readonly class DoctrineTransactionalRunner implements TransactionalRunner
 
         return match ($class) {
             'App\Planning\Domain\Model\MealPlan' => new ConflictException('PLN-08', 'The plan was changed concurrently; reload and retry.'),
+            'App\Planning\Domain\Model\ShoppingList' => new ConflictException('SHL-04', 'The shopping list was regenerated concurrently; retry.'),
             default => null,
         };
     }

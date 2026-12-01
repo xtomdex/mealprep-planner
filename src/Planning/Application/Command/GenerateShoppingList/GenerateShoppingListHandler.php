@@ -11,6 +11,7 @@ use App\Planning\Domain\Repository\ShoppingListRepository;
 use App\Planning\Domain\Service\MealPlanDecomposer;
 use App\Shared\Application\Bus\CommandHandler;
 use App\Shared\Application\TransactionalRunner;
+use App\Shared\Domain\Exception\ConflictException;
 use App\Shared\Domain\Exception\NotFoundException;
 use App\Shared\Domain\Exception\ValidationException;
 use Psr\Clock\ClockInterface;
@@ -41,6 +42,7 @@ final readonly class GenerateShoppingListHandler implements CommandHandler
      *
      * @throws NotFoundException         when the plan does not exist
      * @throws ValidationException       SHL-02
+     * @throws ConflictException         SHL-01 and SHL-04 when a concurrent request generated the list first, raised through the runner
      * @throws CatalogIntegrityViolation when the catalog cannot answer for the plan's dishes
      */
     public function __invoke(GenerateShoppingList $command): void
