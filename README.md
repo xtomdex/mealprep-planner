@@ -29,6 +29,8 @@ make check     # code style, static analysis, architecture rules, tests
 
 `requests.http` walks the API's happy path (products → dish → plan → shopping list) in the PhpStorm HTTP client, against `php -S 127.0.0.1:8000 -t public`.
 
+Every error is `application/problem+json` (RFC 9457): `type`, `title`, `status`, `detail`, plus `errors[]` with JSON Pointers for a malformed body (400), `resource`/`id` for a 404 and the invariant `code` for a 409 or 422; `requests.http` ends with one request per error. `GET /health` answers 200 when the database answers a query, 503 when it does not.
+
 `make help` lists all targets.
 
 ## How this was built
