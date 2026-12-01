@@ -63,6 +63,29 @@ abstract class ApiTestCase extends WebTestCase
     }
 
     /**
+     * The decoded problem+json body, after checking the members every
+     * error answer has: the media type, the type, and a status that
+     * matches the response's.
+     *
+     * @return array<string, mixed>
+     */
+    protected static function problem(Response $response, int $status, string $type): array
+    {
+        self::assertSame($status, $response->getStatusCode(), (string) $response->getContent());
+        self::assertSame('application/problem+json', $response->headers->get('Content-Type'));
+
+        $body = json_decode((string) $response->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        self::assertIsArray($body);
+        self::assertSame($type, $body['type'] ?? null);
+        self::assertSame($status, $body['status'] ?? null);
+        self::assertIsString($body['title'] ?? null);
+        self::assertIsString($body['detail'] ?? null);
+
+        /** @var array<string, mixed> $body */
+        return $body;
+    }
+
+    /**
      * One field of a JSON object in the body, as a string (an id, mostly).
      */
     protected static function field(Response $response, string $name): string
