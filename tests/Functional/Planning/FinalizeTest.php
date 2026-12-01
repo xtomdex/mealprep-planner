@@ -47,6 +47,6 @@ final class FinalizeTest extends ApiTestCase
 
     public function testFinalizingAPlanWhoseIdIsMalformedIsA404(): void
     {
-        self::assertSame(404, $this->post('/api/plans/next-week/finalize')->getStatusCode());
+        self::problem($this->post('/api/plans/next-week/finalize'), 404, '/problems/not-found');
     }
 }

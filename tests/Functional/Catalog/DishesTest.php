@@ -52,7 +52,7 @@ final class DishesTest extends ApiTestCase
     #[DataProvider('malformedIds')]
     public function testAMalformedDishIdIsA404(string $id): void
     {
-        self::assertSame(404, $this->get('/api/dishes/'.$id)->getStatusCode());
+        self::problem($this->get('/api/dishes/'.$id), 404, '/problems/not-found');
     }
 
     /**
@@ -75,7 +75,7 @@ final class DishesTest extends ApiTestCase
     {
         $rice = $this->product('Rice', 'weight');
 
-        self::assertSame(400, $this->send('POST', '/api/dishes', \sprintf($body, $rice))->getStatusCode());
+        self::problem($this->send('POST', '/api/dishes', \sprintf($body, $rice)), 400, '/problems/invalid-request');
         self::assertSame('[]', $this->get('/api/dishes')->getContent());
     }
 

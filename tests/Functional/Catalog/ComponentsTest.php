@@ -38,7 +38,7 @@ final class ComponentsTest extends ApiTestCase
 
         $response = $this->post('/api/components', ['name' => 'Tomato sauce', 'yieldPortions' => '4', 'lines' => [self::line('product', $tomato, '450', 'g')]]);
 
-        self::assertSame(400, $response->getStatusCode());
+        self::problem($response, 400, '/problems/invalid-request');
         self::assertSame('[]', $this->get('/api/components')->getContent());
     }
 }

@@ -111,7 +111,7 @@ final class ProblemDetailsMapper
             $previous instanceof ValidationFailedException => array_map(
                 static fn (ConstraintViolationInterface $violation): array => [
                     'pointer' => self::pointer($violation->getPropertyPath()),
-                    'message' => (string) $violation->getMessage(),
+                    'message' => self::clientMessage((string) $violation->getMessage()),
                 ],
                 iterator_to_array($previous->getViolations(), false),
             ),
@@ -126,6 +126,18 @@ final class ProblemDetailsMapper
             'The request does not have the expected shape; see errors.',
             ['errors' => $errors],
         );
+    }
+
+    /**
+     * Symfony words a type mismatch with the PHP type it expected, which
+     * for an enum or a nested request is a class ("should be of type
+     * App\...\QuantityRequest"). Class names are not part of the API, so
+     * such a message is replaced with Symfony's own neutral one; the pointer
+     * still says which value is wrong.
+     */
+    private static function clientMessage(string $message): string
+    {
+        return str_contains($message, '\\') ? 'This value was of an unexpected type.' : $message;
     }
 
     /**
