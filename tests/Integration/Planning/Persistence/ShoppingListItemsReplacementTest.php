@@ -13,6 +13,7 @@ use App\Shared\Domain\Identity\ProductId;
 use App\Shared\Domain\Measurement\Quantity;
 use App\Shared\Domain\Measurement\Unit;
 use App\Tests\Support\Persistence\MappingTestCase;
+use Symfony\Bridge\Doctrine\Middleware\Debug\DebugDataHolder;
 
 /**
  * ShoppingListItemsReplacement: regenerating a list in place and flushing
@@ -80,6 +81,39 @@ final class ShoppingListItemsReplacementTest extends MappingTestCase
         self::assertSame(
             [[$rice->value, '500.000000']],
             $this->connection()->fetchAllNumeric('SELECT product_id, quantity_amount FROM planning_shopping_list_items WHERE shopping_list_id = ?', [$id->value]),
+        );
+    }
+
+    /**
+     * Two regenerations that overlap need two connections that commit, which
+     * a test inside one rolled-back transaction cannot stage. What makes the
+     * overlap safe is the order of the statements, so that is pinned: the
+     * second request must wait on the list's row before it looks at the
+     * items, or it deletes too few and its insert hits a primary key.
+     */
+    public function testTheListRowIsLockedBeforeItsItemsAreDeleted(): void
+    {
+        $id = $this->storedList([$this->requirement('Rice', '450', Unit::Gram)]);
+        $list = $this->em()->find(ShoppingList::class, $id);
+        self::assertNotNull($list);
+        self::assertCount(1, $list->items());
+
+        // The bundle's own statement log (the profiler's data source).
+        $holder = self::getContainer()->get('doctrine.debug_data_holder');
+        self::assertInstanceOf(DebugDataHolder::class, $holder);
+        $holder->reset();
+        $list->replaceItems([$this->requirement('Tomato', '338', Unit::Gram)], new \DateTimeImmutable());
+        $this->em()->flush();
+
+        $statements = array_column($holder->getData()['default'] ?? [], 'sql');
+        self::assertSame([
+            'SELECT 1 FROM planning_shopping_lists WHERE id = ? FOR UPDATE',
+            'DELETE FROM planning_shopping_list_items WHERE shopping_list_id = ?',
+        ], \array_slice($statements, 0, 2));
+        self::assertContains(
+            'UPDATE planning_shopping_lists SET generated_at = ?, version = version + 1 WHERE id = ? AND version = ?',
+            \array_slice($statements, 2),
+            'the version check runs only after the items were written',
         );
     }
 
