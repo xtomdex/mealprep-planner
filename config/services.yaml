@@ -68,12 +68,3 @@ when@test:
         App\Tests\Support\Shared\Event\:
             resource: '../tests/Support/Shared/Event/'
             tags: [{ name: messenger.message_handler, bus: event.bus }]
-        # Nothing in src/ dispatches commands yet (the HTTP layer will), so the
-        # compiler would remove the bus ports; public in the test environment
-        # only, for the kernel tests.
-        App\Shared\Application\Bus\CommandBus:
-            alias: App\Shared\Infrastructure\Bus\MessengerCommandBus
-            public: true
-        App\Shared\Application\Bus\QueryBus:
-            alias: App\Shared\Infrastructure\Bus\MessengerQueryBus
-            public: true
