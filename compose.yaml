@@ -1,5 +1,5 @@
 # Local development and test infrastructure. The application itself runs on the
-# host PHP for now; a production image arrives with the Docker step.
+# host PHP; compose.prod.yaml runs the production image.
 services:
   database:
     image: postgres:17-alpine
