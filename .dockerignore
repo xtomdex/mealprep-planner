@@ -1,0 +1,19 @@
+# Everything is out unless it is listed here, so a new file (a local .env, a
+# dump, an IDE folder) cannot get into the image by accident.
+*
+
+!bin/console
+!composer.json
+!composer.lock
+!config/
+!docker/php/
+!migrations/
+!public/
+!src/
+
+# tests/ stays out on purpose: tests run in CI before the image is built, need
+# dev dependencies the image does not have, and include a route that fails on
+# demand. None of that belongs on a production server.
+
+**/.DS_Store
+**/.gitignore
