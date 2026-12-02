@@ -1,0 +1,75 @@
+# Production stack: nginx -> app (PHP-FPM) -> PostgreSQL.
+# Standalone: it is not merged with compose.yaml, and the project name gives it
+# its own network and volume, apart from the development database.
+#
+# Run it with `make prod-up` (the README shows the first-time setup).
+# Nothing secret has a default: ":?" makes Compose refuse to start when a
+# variable is missing or empty.
+name: mealprep-planner-prod
+
+x-app: &app
+  image: mealprep-planner:prod
+  # Built locally by `make prod-build`. Never looked up in a public registry.
+  pull_policy: never
+  environment:
+    APP_SECRET: ${APP_SECRET:?set it in .env.prod.local}
+    DATABASE_URL: ${DATABASE_URL:?set it in .env.prod.local}
+
+services:
+  database:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?set it in .env.prod.local}
+      POSTGRES_USER: ${POSTGRES_USER:?set it in .env.prod.local}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env.prod.local}
+    # TCP, not the socket: during first-time setup PostgreSQL listens only on
+    # the socket, and would look ready before the database exists.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -d \"$$POSTGRES_DB\" -U \"$$POSTGRES_USER\""]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+      start_period: 10s
+    volumes:
+      - database_data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  # Runs once and exits. The app starts only if it succeeds.
+  migrate:
+    <<: *app
+    command: ["php", "bin/console", "doctrine:migrations:migrate", "--no-interaction", "--allow-no-migration"]
+    depends_on:
+      database:
+        condition: service_healthy
+    # The image's check asks FPM, which does not run here.
+    healthcheck:
+      disable: true
+    restart: "no"
+
+  app:
+    <<: *app
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  nginx:
+    image: nginx:1.30-alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      app:
+        condition: service_healthy
+    # The whole path: nginx, PHP and the database.
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+
+volumes:
+  database_data:
