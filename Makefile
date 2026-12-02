@@ -1,8 +1,11 @@
 .DEFAULT_GOAL := help
-.PHONY: help up down wait db-init test cs cs-fix stan deptrac schema check seed
+.PHONY: help up down wait db-init test cs cs-fix stan deptrac schema check seed \
+	prod-build prod-up prod-down prod-smoke
 
 COMPOSE = docker compose
 CONSOLE = php bin/console
+PROD = $(COMPOSE) --env-file .env.prod.local -f compose.prod.yaml
+PROD_URL = http://127.0.0.1:8080
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-10s %s\n", $$1, $$2}'
@@ -48,3 +51,16 @@ check: cs stan deptrac schema test ## Everything CI runs
 
 seed: ## Load demo data (arrives with the seed step)
 	@echo "Nothing to seed yet."
+
+prod-build: ## Build the production image
+	docker build -t mealprep-planner:prod .
+
+prod-up: prod-build ## Start the production stack (needs .env.prod.local)
+	$(PROD) up -d
+
+prod-down: ## Stop the production stack (ARGS=--volumes also deletes its data)
+	$(PROD) down $(ARGS)
+
+prod-smoke: ## Check /health and /api/products through nginx
+	curl -fsS --retry 10 --retry-delay 1 --retry-connrefused -w '\n%{http_code}\n' $(PROD_URL)/health
+	curl -fsS -w '\n%{http_code}\n' $(PROD_URL)/api/products
