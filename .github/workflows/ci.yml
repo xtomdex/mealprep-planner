@@ -75,3 +75,24 @@ jobs:
 
       - name: Tests
         run: vendor/bin/phpunit
+
+  # Runs next to the checks, so it adds no waiting time when it is faster than
+  # they are. It proves that the image builds; nothing is pushed to a registry.
+  image:
+    name: Production image (build only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v4
+
+      # mode=max also caches the vendor stage, which is not in the final image:
+      # without it, every run would install the dependencies again.
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: false
+          tags: mealprep-planner:prod
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
