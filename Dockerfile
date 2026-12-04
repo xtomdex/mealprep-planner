@@ -1,12 +1,14 @@
 # syntax=docker/dockerfile:1
 
-# ---- vendor: dependencies and the optimized autoloader ----------------------
-# Composer, its cache and git stay in this stage; only /app is copied out.
+# ---- vendor: the dependencies, without an autoloader ------------------------
+# Composer, its cache and git stay in this stage. /app ends up with
+# composer.json, composer.lock and vendor/ only, and it becomes the dependency
+# layer of the runtime image.
 FROM composer:2 AS vendor
 
 WORKDIR /app
 
-# Only the two files that decide what is installed: this layer is rebuilt when
+# Only the two files that decide what is installed: this stage is rebuilt when
 # the lock changes, not on every source change.
 # - Plugins are off here: Flex would look for symfony.lock and apply recipes.
 # - Platform checks are off here: this image is not the one that runs the code.
@@ -15,6 +17,11 @@ COPY composer.json composer.lock ./
 RUN composer install --no-dev --no-scripts --no-plugins --no-autoloader \
         --prefer-dist --no-progress --no-interaction --ignore-platform-reqs
 
+# ---- app: the code and the autoloader that lists its classes ----------------
+# The classmap names every class in src/, so it changes with the code and
+# belongs to the code layer, not to the dependency layer.
+FROM vendor AS app
+
 # Plugins are on here: symfony/runtime writes vendor/autoload_runtime.php.
 COPY bin ./bin
 COPY config ./config
@@ -22,6 +29,16 @@ COPY migrations ./migrations
 COPY public ./public
 COPY src ./src
 RUN composer dump-autoload --classmap-authoritative --no-dev --no-scripts --no-interaction
+
+# /out is what the runtime image adds on top of the dependencies: the code and
+# the files dump-autoload wrote. The cp fails the build if Composer stops
+# writing one of them.
+RUN mkdir -p /out/vendor/composer \
+    && cp -a bin config migrations public src /out/ \
+    && cp -a vendor/autoload.php vendor/autoload_runtime.php /out/vendor/ \
+    && cp -a vendor/composer/ClassLoader.php vendor/composer/LICENSE \
+        vendor/composer/autoload_*.php vendor/composer/platform_check.php \
+        /out/vendor/composer/
 
 # ---- runtime: PHP-FPM, two extensions and the app ---------------------------
 FROM php:8.5-fpm-alpine3.23 AS runtime
@@ -57,14 +74,20 @@ ENV APP_ENV=prod \
 
 WORKDIR /app
 
-# Owned by root: the app cannot change its own code.
+# Two layers, owned by root so the app cannot change its own code:
+# the dependencies first, rebuilt only when composer.lock changes; then the
+# code with its autoloader, which is all that a code change rebuilds and ships.
 COPY --from=vendor /app ./
 
 # Fails the build when an extension the dependencies need is missing here.
+# It reads only what Composer installed, so it runs before the code is copied
+# and a code change does not repeat it.
 # Composer is mounted for this one command and is not part of the image.
 RUN --mount=type=bind,from=composer:2,source=/usr/bin/composer,target=/usr/local/bin/composer \
     COMPOSER_CACHE_DIR=/dev/null composer check-platform-reqs --no-dev --no-plugins \
     && install -d -o www-data -g www-data var
+
+COPY --from=app /out ./
 
 # www-data, as a number: a host can tell that this is not root without reading
 # the image's /etc/passwd.

@@ -41,7 +41,8 @@ Every error is `application/problem+json` (RFC 9457): `type`, `title`, `status`,
 
 | Stage | Base | What it does |
 |---|---|---|
-| `vendor` | `composer:2` | Installs the dependencies and builds the autoloader. Only `/app` is copied out, so Composer and git never reach production. |
+| `vendor` | `composer:2` | Installs the dependencies, without an autoloader. Only `composer.json`, `composer.lock` and `vendor/` are copied out, so Composer and git never reach production. |
+| `app` | `vendor` | Adds the code and writes the optimized autoloader. Only the code and the files Composer wrote are copied out. |
 | `runtime` | `php:8.5-fpm-alpine3.23` | Adds the extensions `bcmath` and `pdo_pgsql`, the PHP and FPM settings, the app and a warm cache. This is the final image. |
 
 ### Layers
@@ -53,10 +54,14 @@ Docker reuses a layer until something in it, or in a layer before it, changes. S
 | PHP base image | 97 MB | the base image changes |
 | Extensions, `libpq`, health probe | 10.6 MB | the list of packages changes |
 | PHP and FPM settings | 1.4 kB | `docker/php/` changes |
-| App and dependencies | 20.5 MB | the code or `composer.lock` changes |
-| Warm prod cache | 0.8 MB | the layer above changes |
+| Dependencies: `vendor/`, `composer.json`, `composer.lock` | 19 MB | `composer.json` or `composer.lock` changes |
+| Platform check, empty `var/` | 13 B | the dependencies change |
+| Code and its autoloader | 1.5 MB | the code changes |
+| Warm prod cache | 0.8 MB | the code changes |
 
-The `vendor` stage follows the same rule: it installs from `composer.json` and `composer.lock` before it copies the code, so a code change does not download the dependencies again. On a laptop a build takes 30 s without a cache and 4 s after changing one source file.
+A change to the code rebuilds only the last two layers, 2.3 MB together; the dependency layer is reused and does not need to be sent again. The autoloader belongs to the code layer because its class map lists every class in `src/`.
+
+The build stages follow the same rule: `vendor` installs from `composer.json` and `composer.lock` only, and `app` copies the code and writes the autoloader on top of it, so a code change does not download the dependencies again. On a laptop a build takes 30 s without a cache and 3 s after changing one source file.
 
 ### Safety
 
